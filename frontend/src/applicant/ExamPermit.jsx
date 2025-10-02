@@ -37,17 +37,13 @@ const ExamPermit = ({ personId }) => {
                     const applicant_number = applicantRes.data.applicant_number;
 
                     // Verify documents
-                    // Verify documents
                     const verifyRes = await axios.get(`http://localhost:5000/api/verified-exam-applicants`);
-                    const verified = verifyRes.data.some(a =>
-                        a.applicant_number?.toString() === applicant_number?.toString()
-                    );
+                    const verified = verifyRes.data.some(a => a.applicant_id === applicant_number);
 
                     if (!verified) {
                         alert("❌ Your documents are not yet verified. You cannot print the Exam Permit.");
                         return;
                     }
-
 
                     // Fetch exam schedule
                     const schedRes = await axios.get(
@@ -480,7 +476,7 @@ const ExamPermit = ({ personId }) => {
                                             style={{
                                                 width: "4.5cm", // same as profile box
                                                 height: "4.5cm",
-
+                                             
                                                 borderRadius: "4px",
                                                 background: "#fff",       // ✅ white background
                                                 display: "flex",

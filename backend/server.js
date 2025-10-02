@@ -1257,35 +1257,40 @@ app.get("/uploads/by-applicant/:applicant_number", async (req, res) => {
     const person_id = personResult[0].person_id;
 
     const [uploads] = await db.query(`
-  SELECT 
-    ru.upload_id,
-    ru.requirements_id,
-    ru.person_id,
-    ru.file_path,
-    ru.original_name,
-    ru.remarks,
-    ru.status,
-    ru.document_status,
-    ru.registrar_status,
-    ru.created_at,
-    rt.description,
-    CASE
-      WHEN LOWER(rt.description) LIKE '%form 138%' THEN 'Form138'
-      WHEN LOWER(rt.description) LIKE '%good moral%' THEN 'GoodMoralCharacter'
-      WHEN LOWER(rt.description) LIKE '%birth certificate%' THEN 'BirthCertificate'
-      WHEN LOWER(rt.description) LIKE '%graduating class%' THEN 'CertificateOfGraduatingClass'
-      WHEN LOWER(rt.description) LIKE '%vaccine card%' THEN 'VaccineCard'
-      ELSE 'Unknown'
-    END AS short_label,
-    ua.email AS evaluator_email,
-    ua.role  AS evaluator_role
-  FROM requirement_uploads ru
-  JOIN requirements_table rt ON ru.requirements_id = rt.id
-  LEFT JOIN enrollment.user_accounts ua ON ru.last_updated_by = ua.person_id
-  WHERE ru.person_id = ?
-`, [person_id]);
-
-
+      SELECT 
+        ru.upload_id,
+        ru.requirements_id,
+        ru.person_id,
+        ru.file_path,
+        ru.original_name,
+        ru.remarks,
+        ru.status,
+        ru.document_status,
+        ru.registrar_status,
+        ru.created_at,
+        rt.description,
+        CASE
+          WHEN LOWER(rt.description) LIKE '%form 138%' THEN 'Form138'
+          WHEN LOWER(rt.description) LIKE '%good moral%' THEN 'GoodMoralCharacter'
+          WHEN LOWER(rt.description) LIKE '%birth certificate%' THEN 'BirthCertificate'
+          WHEN LOWER(rt.description) LIKE '%graduating class%' THEN 'CertificateOfGraduatingClass'
+          WHEN LOWER(rt.description) LIKE '%vaccine card%' THEN 'VaccineCard'
+          ELSE 'Unknown'
+        END AS short_label,
+        ua.email AS evaluator_email,
+        ua.role  AS evaluator_role,
+        pr.lname AS evaluator_lname,
+        pr.fname AS evaluator_fname,
+        pr.mname AS evaluator_mname
+      FROM requirement_uploads ru
+      JOIN requirements_table rt 
+        ON ru.requirements_id = rt.id
+      LEFT JOIN enrollment.user_accounts ua 
+        ON ru.last_updated_by = ua.person_id
+      LEFT JOIN enrollment.prof_table pr 
+        ON ua.person_id = pr.person_id
+      WHERE ru.person_id = ?
+    `, [person_id]);
 
     res.status(200).json(uploads);
   } catch (err) {
@@ -9512,6 +9517,7 @@ app.get('/api/person_with_applicant/:person_id', (req, res) => {
     SELECT 
       p.*,
       an.applicant_number,
+
       ps.qualifying_result   AS qualifying_exam_score,
       ps.interview_result    AS qualifying_interview_score,
       ps.exam_result         AS exam_score
@@ -10964,6 +10970,121 @@ app.get("/api/person-by-applicant/:applicant_number", async (req, res) => {
   } catch (err) {
     console.error("Error fetching person by applicant:", err);
     res.status(500).json({ message: "Server error" });
+  }
+});
+
+app.get("/api/document_status/:applicant_number", async (req, res) => {
+  const { applicant_number } = req.params;
+
+  try {
+    const [rows] = await db.query(
+      `SELECT ru.document_status, rt.id 
+       FROM applicant_numbering_table AS ant
+       LEFT JOIN requirement_uploads AS ru ON ant.person_id = ru.person_id
+       LEFT JOIN requirements_table AS rt ON ru.requirements_id = rt.id
+       WHERE ant.applicant_number = ? 
+         AND rt.id IN (1,2,3,4);`, 
+      [applicant_number]
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.json({ document_status: "On process" }); // default
+    }
+
+    const statuses = rows.map(r => r.document_status);
+
+    // Check if ALL are the same
+    if (statuses.every(s => s === "On process")) {
+      return res.json({ document_status: "On process" });
+    }
+    if (statuses.every(s => s === "Disapproved")) {
+      return res.json({ document_status: "Disapproved" });
+    }
+    if (statuses.every(s => s === "Program Closed")) {
+      return res.json({ document_status: "Program Closed" });
+    }
+    if (statuses.every(s => s === "Documents Verified & ECAT")) {
+      return res.json({ document_status: "Documents Verified & ECAT" });
+    }
+
+    // Default
+    return res.json({ document_status: "On process" });
+  } catch (err) {
+    console.error("Error fetching document status:", err);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+});
+
+// Update document_status for applicant's requirements (IDs 1,2,3,4)
+app.put("/api/document_status/:applicant_number", async (req, res) => {
+  const { applicant_number } = req.params;
+  const { document_status } = req.body;
+
+  try {
+    // First, get the person_id
+    const [personResult] = await db.query(
+      "SELECT person_id FROM applicant_numbering_table WHERE applicant_number = ?",
+      [applicant_number]
+    );
+
+    if (personResult.length === 0) {
+      return res.status(404).json({ message: "Applicant not found" });
+    }
+
+    const person_id = personResult[0].person_id;
+
+    // Update all requirement_uploads with IDs 1,2,3,4
+    await db.query(
+      `UPDATE requirement_uploads 
+       SET document_status = ? 
+       WHERE person_id = ? 
+         AND requirements_id IN (1,2,3,4)`,
+      [document_status, person_id]
+    );
+
+    res.json({ message: "Document status updated successfully" });
+  } catch (err) {
+    console.error("Error updating document status:", err);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+});
+
+
+// Check if applicant's 4 required documents are verified
+app.get("/api/document_status/check/:applicant_number", async (req, res) => {
+  const { applicant_number } = req.params;
+
+  try {
+    // Get person_id
+    const [personResult] = await db.query(
+      "SELECT person_id FROM applicant_numbering_table WHERE applicant_number = ?",
+      [applicant_number]
+    );
+
+    if (personResult.length === 0) {
+      return res.status(404).json({ message: "Applicant not found" });
+    }
+
+    const person_id = personResult[0].person_id;
+
+    // Check statuses for requirement IDs 1,2,3,4
+    const [docs] = await db.query(
+      `SELECT document_status 
+       FROM requirement_uploads 
+       WHERE person_id = ? AND requirements_id IN (1,2,3,4)`,
+      [person_id]
+    );
+
+    if (docs.length < 4) {
+      return res.json({ verified: false, message: "Missing required documents" });
+    }
+
+    const allVerified = docs.every((d) => d.document_status === "Documents Verified & ECAT");
+
+    res.json({ verified: allVerified });
+  } catch (err) {
+    console.error("Error checking document status:", err);
+    res.status(500).json({ message: "Internal Server Error" });
   }
 });
 

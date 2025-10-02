@@ -57,21 +57,35 @@ export default function QRScanner({ open, onClose, onScan }) {
 
     return () => {
       mounted = false;
-      // ✅ Stop & clear safely when dialog closes
       if (html5QrRef.current) {
-        html5QrRef.current
-          .stop()
-          .catch((err) => {
-            if (!String(err).includes("not running")) {
-              console.warn("QR stop error:", err);
-            }
-          })
-          .finally(() => {
-            html5QrRef.current && html5QrRef.current.clear().catch(() => {});
-            html5QrRef.current = null;
-          });
+        const stopResult = html5QrRef.current.stop();
+
+        if (stopResult && typeof stopResult.then === "function") {
+          // stop() returned a promise
+          stopResult
+            .catch((err) => {
+              if (!String(err).includes("not running")) {
+                console.warn("QR stop error:", err);
+              }
+            })
+            .finally(() => {
+              html5QrRef.current
+                ?.clear()
+                .catch(() => { })
+                .finally(() => {
+                  html5QrRef.current = null;
+                });
+            });
+        } else {
+          // stop() was sync or undefined
+          try {
+            html5QrRef.current.clear();
+          } catch (e) { }
+          html5QrRef.current = null;
+        }
       }
     };
+
   }, [open, onScan, onClose]);
 
   return (

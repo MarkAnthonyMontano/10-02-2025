@@ -156,7 +156,6 @@ const StudentRequirements = () => {
     severity: "success", // success | error | warning | info
   });
 
-
   const showSnackbar = (message, severity = "success") => {
     setSnackbar({ open: true, message, severity });
   };
@@ -209,25 +208,14 @@ const StudentRequirements = () => {
     first_name: "",
     middle_name: "",
     extension: "",
+    applicant_number: "",
   });
   const [editingRemarkId, setEditingRemarkId] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [newRemarkMode, setNewRemarkMode] = useState({}); // { [upload_id]: true|false }
+ const [documentStatus, setDocumentStatus] = useState("");
 
-
-
-  useEffect(() => {
-    // Load saved notifications from DB on first load
-    axios.get("http://localhost:5000/api/notifications")
-      .then(res => {
-        setNotifications(res.data.map(n => ({
-          ...n,
-          timestamp: n.timestamp
-        })));
-      })
-      .catch(err => console.error("Failed to load saved notifications:", err));
-  }, []);
 
 
   useEffect(() => {
@@ -322,10 +310,11 @@ const StudentRequirements = () => {
     try {
       const res = await axios.get(`http://localhost:5000/uploads/by-applicant/${applicant_number}`);
       setUploads(res.data);
+
+
     } catch (err) {
       console.error('Fetch uploads failed:', err);
       console.log("Fetching for applicant number:", applicant_number);
-
     }
   };
 
@@ -348,6 +337,20 @@ const StudentRequirements = () => {
     }
   };
 
+  const fetchDocumentStatus = async (applicant_number) => {
+    try {
+      const response = await axios.get(`http://localhost:5000/api/document_status/${applicant_number}`);
+      setDocumentStatus(response.data.document_status); // <-- pick the field
+    } catch (err) {
+      console.error("Error fetching document status:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (person.applicant_number) {
+      fetchDocumentStatus(person.applicant_number); // <-- pass the param
+    }
+  }, [person.applicant_number]);
 
 
   useEffect(() => {
@@ -448,6 +451,20 @@ const StudentRequirements = () => {
     }
   };
 
+  const handleDocumentStatus = async (event) => {
+    const newStatus = event.target.value;
+    setDocumentStatus(newStatus);
+
+    try {
+      await axios.put(`http://localhost:5000/api/document_status/${person.applicant_number}`, {
+        document_status: newStatus,
+      });
+      console.log("Document status updated successfully!");
+    } catch (err) {
+      console.error("Error updating document status:", err);
+    }
+  };
+
 
   const handleUploadSubmit = async () => {
     if (!selectedFiles.requirements_id || !selectedPerson?.person_id) {
@@ -500,27 +517,7 @@ const StudentRequirements = () => {
     }
   };
 
-  const handleSaveRemarks = async (uploadId) => {
-    const newRemark = remarksMap[uploadId];
 
-    try {
-      await axios.put(`http://localhost:5000/uploads/remarks/${uploadId}`, {
-        remarks: newRemark,
-        status: uploads.find((u) => u.upload_id === uploadId)?.status || "0",
-        user_id: userID,   // 👈 add this
-      });
-
-      if (selectedPerson?.applicant_number) {
-        await fetchUploadsByApplicantNumber(selectedPerson.applicant_number);
-      }
-
-      setTimeout(() => {
-        setEditingRemarkId(null);
-      }, 100);
-    } catch (err) {
-      console.error("Failed to save remarks:", err);
-    }
-  };
 
   const handleChange = async (e) => {
     const { name, value } = e.target;
@@ -571,7 +568,7 @@ const StudentRequirements = () => {
 
 
   const renderRow = (doc) => {
-  const uploaded = uploads.find((u) => u.short_label === doc.key);
+    const uploaded = uploads.find((u) => u.short_label === doc.key);
 
     const uploadId = uploaded?.upload_id;
 
@@ -609,6 +606,9 @@ const StudentRequirements = () => {
         setNewRemarkMode((prev) => ({ ...prev, [id]: false }));
       }
     };
+
+
+
 
 
     return (
@@ -1162,7 +1162,6 @@ const StudentRequirements = () => {
                 </TextField>
               </Box>
 
-              {/* Document Status */}
               <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
                 <Typography
                   sx={{
@@ -1178,25 +1177,34 @@ const StudentRequirements = () => {
                   select
                   size="small"
                   name="document_status"
-                  value={person.document_status || ""}
-                  onChange={handleChange}
+                  value={documentStatus}
+                  onChange={handleDocumentStatus}
                   sx={{ width: "300px", mr: 2 }}
                   InputProps={{ sx: { height: 35 } }}
                   inputProps={{ style: { padding: "4px 8px", fontSize: "12px" } }}
                 >
-                  <MenuItem value=""><em>Select Document Status</em></MenuItem>
+                  <MenuItem value="">
+                    <em>Select Document Status</em>
+                  </MenuItem>
                   <MenuItem value="On process">On process</MenuItem>
-                  <MenuItem value="Documents Verified & ECAT">Documents Verified & ECAT</MenuItem>
                   <MenuItem value="Disapproved">Disapproved</MenuItem>
                   <MenuItem value="Program Closed">Program Closed</MenuItem>
+                  <MenuItem value="Documents Verified & ECAT">Documents Verified & ECAT</MenuItem>
                 </TextField>
 
                 {uploads[0]?.evaluator_email && (
                   <Typography variant="caption" sx={{ marginLeft: 1 }}>
-                    Updated by: {uploads[0].evaluator_email}
+                    Status Changed By:{" "}
+                    {uploads[0].evaluator_email.replace(/@gmail\.com$/i, "")} (
+                    {uploads[0].evaluator_lname || ""}, {uploads[0].evaluator_fname || ""}{" "}
+                    {uploads[0].evaluator_mname || ""}
+                    )
+                    <br />
+                    Updated At: {new Date(uploads[0].created_at).toLocaleString()}
                   </Typography>
                 )}
               </Box>
+
 
 
               {/* Document Type, Remarks, and Document File */}
@@ -1275,7 +1283,7 @@ const StudentRequirements = () => {
                       backgroundColor: '#1976d2',
                       color: 'white',
                       textTransform: 'none',
-                      width: 150,
+                      width: 450,
                       height: 38,
                       fontSize: "15px",
                       fontWeight: 'bold',

@@ -15,50 +15,44 @@ const ExaminationProfile = () => {
     const [scannerOpen, setScannerOpen] = useState(false);
 
     useEffect(() => {
-        if (!searchQuery) return;
+  if (!searchQuery) return;
 
-        const fetchPersonId = async () => {
-            try {
-                // 1. Get person_id by applicant_number
-                const res = await axios.get(
-                    `http://localhost:5000/api/person-by-applicant/${searchQuery}`
-                );
+  const fetchPersonId = async () => {
+    try {
+      // 1. Get person_id by applicant_number
+      const res = await axios.get(
+        `http://localhost:5000/api/person-by-applicant/${searchQuery}`
+      );
 
-                if (!res.data?.person_id) {
-                    setPersonId(null);
-                    alert("❌ Applicant not found.");
-                    return;
-                }
+      if (!res.data?.person_id) {
+        setPersonId(null);
+        alert("❌ Applicant not found.");
+        return;
+      }
 
-                const pid = res.data.person_id;
+      const pid = res.data.person_id;
 
-                // 2. Check verification status
-                const verifyRes = await axios.get(
-                    `http://localhost:5000/api/verified-exam-applicants`
-                );
+      // 2. Check if all 4 documents are verified
+      const statusRes = await axios.get(
+        `http://localhost:5000/api/document_status/check/${searchQuery}`
+      );
 
-                const verified = verifyRes.data.some(
-                    (a) =>
-                        a.applicant_number?.toString() === searchQuery?.toString()
-                );
+      if (!statusRes.data.verified) {
+        alert("❌ This applicant’s documents are not yet fully verified. Exam permit cannot be displayed.");
+        setPersonId(null);
+        return;
+      }
 
-                if (!verified) {
-                    alert("❌ This applicant’s documents are not yet verified. Exam permit cannot be displayed.");
-                    setPersonId(null); // 🔴 prevent showing ExamPermit
-                    return;
-                }
+      // ✅ Only set personId if verified
+      setPersonId(pid);
+    } catch (err) {
+      console.error("Error fetching applicant:", err);
+      setPersonId(null);
+    }
+  };
 
-                // ✅ Only set personId if verified
-                setPersonId(pid);
-
-            } catch (err) {
-                console.error("Error fetching applicant:", err);
-                setPersonId(null);
-            }
-        };
-
-        fetchPersonId();
-    }, [searchQuery]);
+  fetchPersonId();
+}, [searchQuery]);
 
 
     const handleSearch = () => {
