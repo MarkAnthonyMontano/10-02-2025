@@ -13,46 +13,47 @@ const ExaminationProfile = () => {
     const [personId, setPersonId] = useState(null);
     const [searchQuery, setSearchQuery] = useState(applicantNumber || "");
     const [scannerOpen, setScannerOpen] = useState(false);
+    
 
     useEffect(() => {
-  if (!searchQuery) return;
+        if (!searchQuery) return;
 
-  const fetchPersonId = async () => {
-    try {
-      // 1. Get person_id by applicant_number
-      const res = await axios.get(
-        `http://localhost:5000/api/person-by-applicant/${searchQuery}`
-      );
+        const fetchPersonId = async () => {
+            try {
+                // 1. Get person_id by applicant_number
+                const res = await axios.get(
+                    `http://localhost:5000/api/person-by-applicant/${searchQuery}`
+                );
 
-      if (!res.data?.person_id) {
-        setPersonId(null);
-        alert("❌ Applicant not found.");
-        return;
-      }
+                if (!res.data?.person_id) {
+                    setPersonId(null);
+                    alert("❌ Applicant not found.");
+                    return;
+                }
 
-      const pid = res.data.person_id;
+                const pid = res.data.person_id;
 
-      // 2. Check if all 4 documents are verified
-      const statusRes = await axios.get(
-        `http://localhost:5000/api/document_status/check/${searchQuery}`
-      );
+                // 2. Check if all 4 documents are verified
+                const statusRes = await axios.get(
+                    `http://localhost:5000/api/document_status/check/${searchQuery}`
+                );
 
-      if (!statusRes.data.verified) {
-        alert("❌ This applicant’s documents are not yet fully verified. Exam permit cannot be displayed.");
-        setPersonId(null);
-        return;
-      }
+                if (!statusRes.data.verified) {
+                    alert("❌ This applicant’s documents are not yet fully verified. Exam permit cannot be displayed.");
+                    setPersonId(null);
+                    return;
+                }
 
-      // ✅ Only set personId if verified
-      setPersonId(pid);
-    } catch (err) {
-      console.error("Error fetching applicant:", err);
-      setPersonId(null);
-    }
-  };
+                // ✅ Only set personId if verified
+                setPersonId(pid);
+            } catch (err) {
+                console.error("Error fetching applicant:", err);
+                setPersonId(null);
+            }
+        };
 
-  fetchPersonId();
-}, [searchQuery]);
+        fetchPersonId();
+    }, [searchQuery]);
 
 
     const handleSearch = () => {
@@ -116,7 +117,7 @@ const ExaminationProfile = () => {
             </Box>
 
             {/* 📷 QR Scanner Dialog */}
-            <QRScanner
+            {/* <QRScanner
                 open={scannerOpen}
                 onScan={async (text) => {
                     let scannedNumber = String(text || "").trim();
@@ -129,7 +130,28 @@ const ExaminationProfile = () => {
                     setSearchQuery(scannedNumber);
                 }}
                 onClose={() => setScannerOpen(false)}
+            /> */}
+
+            {/* 📷 QR Scanner Dialog */}
+            <QRScanner
+                open={scannerOpen}
+                onScan={async (text) => {
+                    let scannedNumber = String(text || "").trim();
+                    if (scannedNumber.includes("/")) {
+                        scannedNumber = scannedNumber.split("/").pop();
+                    }
+
+                    setScannerOpen(false);
+                    setSearchQuery(scannedNumber);
+
+                    // ✅ Immediately trigger search after scan
+                    setTimeout(() => {
+                        handleSearch();
+                    }, 300);
+                }}
+                onClose={() => setScannerOpen(false)}
             />
+
 
             {/* 📝 Display ExamPermit if person found */}
             {personId ? (

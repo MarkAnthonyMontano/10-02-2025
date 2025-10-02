@@ -27,7 +27,7 @@ import {
 } from "@mui/material";
 import { Search } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from "react-router-dom";
-
+import LoadingOverlay from "../components/LoadingOverlay";
 
 const socket = io("http://localhost:5000");
 
@@ -60,6 +60,7 @@ const AssignScheduleToApplicants = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [persons, setPersons] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState(false);
   const [person, setPerson] = useState({
     campus: "",
     last_name: "",
@@ -416,9 +417,10 @@ const AssignScheduleToApplicants = () => {
 
   const confirmSendEmails = () => {
     setConfirmOpen(false);
-
+    setLoading(true);
     if (!selectedSchedule) {
       setSnack({ open: true, message: "Please select a schedule first.", severity: "warning" });
+      setLoading(false)
       return;
     }
 
@@ -428,6 +430,7 @@ const AssignScheduleToApplicants = () => {
 
     if (assignedApplicants.length === 0) {
       setSnack({ open: true, message: "No applicants assigned to this schedule.", severity: "warning" });
+      setLoading(false);
       return;
     }
 
@@ -436,6 +439,8 @@ const AssignScheduleToApplicants = () => {
       applicant_numbers: assignedApplicants,
       user_person_id: localStorage.getItem("person_id") // ✅ use logged in user
     });
+
+    setLoading(false)
   };
 
 
@@ -1373,7 +1378,7 @@ const AssignScheduleToApplicants = () => {
           </Button>
         </DialogActions>
       </Dialog>
-
+      <LoadingOverlay open={loading} message="Sending emails, please wait..." />  
     </Box>
   );
 };

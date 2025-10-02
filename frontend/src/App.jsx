@@ -142,6 +142,8 @@ import SuperAdminStudentResetPassword from './superadmin/SuperAdminStudentResetP
 import SuperAdminFacultyResetPassword from './superadmin/SuperAdminFacultyResetPassword';
 import SuperAdminRegistrarPassword from './superadmin/SuperAdminRegistrarResetPassword';
 import Notifications from './superadmin/Notifications';
+import ApplicantProfile from './registrar/ApplicantProfile';
+import ApplicantProfilePermit from './applicant/applicantProfilePermit';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -422,6 +424,7 @@ function App() {
               <Route path="/email_template_manager" element={<ProtectedRoute><EmailTemplateManager /></ProtectedRoute>} />
               <Route path="/announcement" element={<ProtectedRoute><Announcement /></ProtectedRoute>} />
               <Route path="/exam-permit/:applicant_number" element={<ExamPermit />} />
+              <Route path="/applicant-permit/:applicant_number" element={<ApplicantProfilePermit />} />
 
               <Route path="/student_ecat_application_form" element={<ProtectedRoute allowedRoles={['student',]}><StudentECATApplicationForm /></ProtectedRoute>} />
               <Route path="/student_personal_data_form" element={<ProtectedRoute allowedRoles={['student']} ><StudentPersonalDataForm /></ProtectedRoute>} />
@@ -430,12 +433,13 @@ function App() {
               <Route path="/student_form_process" element={<ProtectedRoute allowedRoles={['student', 'registrar', 'applicant']}><StudentAdmissionFormProcess /></ProtectedRoute>} />
               <Route path="/examination_profile" element={<ExaminationProfile />} />
               <Route path="/examination_profile/:applicantNumber" element={<ExaminationProfile />} />
-
+              <Route path="/applicant_profile" element={<ApplicantProfile />} />
+              <Route path="/applicant_profile/:applicantNumber" element={<ApplicantProfile/>} />
               <Route path="/registrar_examination_profile" element={<ProtectedRoute><RegistrarExaminationProfile /></ProtectedRoute>} />
+            
 
-
-              <Route path="/page_crud" element={<ProtectedRoute pageId={2}><PageCRUD /></ProtectedRoute>} />
-              <Route path="/user_page_access" element={<ProtectedRoute pageId={1}><UserPageAccess /></ProtectedRoute>} />
+              <Route path="/page_crud" element={<ProtectedRoute><PageCRUD /></ProtectedRoute>} />
+              <Route path="/user_page_access" element={<ProtectedRoute><UserPageAccess /></ProtectedRoute>} />
 
             </Routes>
           </main>

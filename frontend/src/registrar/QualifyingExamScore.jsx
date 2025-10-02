@@ -38,6 +38,7 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import SchoolIcon from '@mui/icons-material/School';        // For Entrance Examination Scores
 import FactCheckIcon from '@mui/icons-material/FactCheck';  // For Qualifying Examination Scores
 import { io } from "socket.io-client";
+import LoadingOverlay from '../components/LoadingOverlay';
 
 const socket = io("http://localhost:5000");
 
@@ -87,6 +88,7 @@ const QualifyingExamScore = () => {
     const [user, setUser] = useState("");
     const [userRole, setUserRole] = useState("");
     const [adminData, setAdminData] = useState({ dprtmnt_id: "" });
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         const storedUser = localStorage.getItem("email");
@@ -128,6 +130,7 @@ const QualifyingExamScore = () => {
         program: "",
         created_at: "",
         middle_code: "",
+        emailAddress: "",
     });
     const [allApplicants, setAllApplicants] = useState([]);
 
@@ -145,6 +148,7 @@ const QualifyingExamScore = () => {
             const filtered = data.filter(p => Number(p.action) !== 1); // keep only action != 1
             const withAssignedFlag = filtered.map(p => ({ ...p, assigned: false }));
             setPersons(withAssignedFlag);
+            setPerson(withAssignedFlag);
         } catch (err) {
             console.error("Error fetching applicants:", err);
             setPersons([]);
@@ -1052,11 +1056,13 @@ EARIST Registrar's Office
 
 
     const confirmSendEmails = async () => {
+        setLoading(true)
         const targets = selectedApplicant
             ? persons.filter(p => p.applicant_number === selectedApplicant)
-            : persons.filter(p => p.assigned);
+            : persons.filter(p => p.interview_status === 'Accepted');
 
         if (targets.length === 0) {
+            setLoading(false); 
             setSnack({ open: true, message: "No applicants to send email to.", severity: "warning" });
             return;
         }
@@ -1064,12 +1070,18 @@ EARIST Registrar's Office
         let successCount = 0;
 
         for (const applicant of targets) {
-            if (!applicant.emailAddress) continue;
+            // ✅ Try all possible email fields
+            const recipientEmail = applicant.email || applicant.email_address || applicant.emailAddress;
+
+            if (!recipientEmail) {
+                console.warn(`⚠️ Applicant ${applicant.applicant_number} has no email field`);
+                continue; // skip if no email available
+            }
 
             try {
                 // Send email
                 await axios.post("http://localhost:5000/api/send-email", {
-                    to: applicant.emailAddress,
+                    to: recipientEmail,
                     subject: emailSubject,
                     html: emailMessage.replace(/\n/g, "<br/>"),
                     senderName: emailSender,
@@ -1103,6 +1115,7 @@ EARIST Registrar's Office
 
         setConfirmOpen(false);
         setSelectedApplicant(null);
+        setLoading(false);
     };
 
 
@@ -2247,7 +2260,7 @@ EARIST Registrar's Office
                     {snack.message}
                 </Alert>
             </Snackbar>
-
+            <LoadingOverlay open={loading} message="Sending emails, please wait..." />            
         </Box >
     );
 };

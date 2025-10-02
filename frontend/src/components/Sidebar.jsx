@@ -74,7 +74,7 @@ const SideBar = ({ setIsAuthenticated }) => {
 
   const Logout = () => {
     localStorage.removeItem("token");
-    localStorage.removeItem("role"); // ✅ remove role
+    localStorage.removeItem("role");
     setIsAuthenticated(false);
     navigate("/");
   };
@@ -89,24 +89,6 @@ const SideBar = ({ setIsAuthenticated }) => {
       console.log(err);
     }
   };
-
-  // Before rendering links
-  let dashboardKeys = JSON.parse(localStorage.getItem("dashboardKeys"));
-
-  if (!dashboardKeys) {
-    const generateKey = () => Math.random().toString(36).substring(2, 10);
-
-    dashboardKeys = {
-      step1: generateKey(),
-      step2: generateKey(),
-      step3: generateKey(),
-      step4: generateKey(),
-      step5: generateKey(),
-    };
-
-    localStorage.setItem("dashboardKeys", JSON.stringify(dashboardKeys));
-  }
-
 
   return (
     <div className="h-full w-enough hidden-print">
@@ -209,7 +191,7 @@ const SideBar = ({ setIsAuthenticated }) => {
           <>
             <Link to="/registrar_dashboard">
               <li
-                className={`w-full flex items-center border border-maroon-500 px-2 rounded button-hover ${location.pathname === "/dashboard"
+                className={`w-full flex items-center border border-maroon-500 px-2 rounded button-hover ${location.pathname === "/registrar_dashboard"
                   ? "bg-maroon-500 text-white"
                   : ""
                   }`}
@@ -318,12 +300,14 @@ const SideBar = ({ setIsAuthenticated }) => {
               </li>
             </Link>
 
-        
             {/* Applicant Form */}
-            <Link to={`/dashboard/${dashboardKeys.step1}`}>
+            <Link
+              to={`/dashboard/${JSON.parse(localStorage.getItem("dashboardKeys"))?.step1 || ""
+                }`}
+            >
               <li
                 className={`w-full flex items-center border border-maroon-500 px-2 rounded m-2 mx-0 button-hover 
-      ${location.pathname.startsWith("/dashboard/")
+          ${location.pathname.startsWith("/dashboard/")
                     ? "bg-maroon-500 text-white"
                     : ""
                   }`}
@@ -334,7 +318,6 @@ const SideBar = ({ setIsAuthenticated }) => {
                 </span>
               </li>
             </Link>
-
 
             {/* Upload Requirements */}
             <Link to="/requirements_uploader">
@@ -440,7 +423,7 @@ const SideBar = ({ setIsAuthenticated }) => {
                 </span>
               </li>
             </Link>
-
+            
             <Link to="/faculty_reset_password">
               <li
                 className={`w-full flex items-center border border-maroon-500 px-2 rounded m-2 mx-0 button-hover ${location.pathname === "/faculty_reset_password"
@@ -517,8 +500,8 @@ const SideBar = ({ setIsAuthenticated }) => {
             <Link to="/student_dashboard1">
               <li
                 className={`w-full flex items-center border border-maroon-500 px-2 rounded m-2 mx-0 button-hover ${/^\/student_dashboard[1-5]$/.test(location.pathname)
-                  ? "bg-maroon-500 text-white"
-                  : ""
+                    ? "bg-maroon-500 text-white"
+                    : ""
                   }`}
               >
                 <PersonIcon />

@@ -8,7 +8,6 @@ const bodyparser = require("body-parser");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const pageRoutes = require('./pageRoutes');
 const { createCanvas, loadImage } = require("canvas");
 const QRCode = require("qrcode");
 
@@ -43,7 +42,6 @@ app.use(cors({
 app.use(bodyparser.json());
 app.use(express.urlencoded({ extended: true }));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use('/api', pageRoutes);
 
 const uploadPath = path.join(__dirname, "uploads");
 
@@ -283,10 +281,18 @@ app.post("/register", async (req, res) => {
 
     // ✅ Generate QR code
     const qrData = `http://localhost:5173/examination_profile/${applicant_number}`;
+    const qrData2 = `http://localhost:5173/applicant_profile/${applicant_number}`;
     const qrFilename = `${applicant_number}_qrcode.png`;
+    const qrFilename2 = `${applicant_number}_qrcode2.png`;
     const qrPath = path.join(__dirname, "uploads", qrFilename);
+    const qrPath2 = path.join(__dirname, "uploads", qrFilename2); 
 
     await QRCode.toFile(qrPath, qrData, {
+      color: { dark: "#000", light: "#FFF" },
+      width: 300
+    });
+
+    await QRCode.toFile(qrPath2, qrData2, {
       color: { dark: "#000", light: "#FFF" },
       width: 300
     });
@@ -4013,11 +4019,12 @@ io.on("connection", (socket) => {
 
     try {
       const [rows] = await db.execute(
-        `SELECT p.*, a.applicant_number 
+        `SELECT p.*, a.applicant_number, ae.final_rating
        FROM person_table p
        JOIN applicant_numbering_table a 
          ON p.person_id = a.person_id
-       WHERE a.applicant_number = ?`,
+       JOIN admission_exam ae ON p.person_id = ae.person_id
+       WHERE a.applicant_number = ? `,
         [applicant_number]
       );
 
@@ -10143,6 +10150,7 @@ app.post("/api/send-email", async (req, res) => {
   }
 
   try {
+    
     await transporter.sendMail({
       from: `"${senderName || "EARIST Enrollment Office"}" <noreply-earistmis@gmail.com>`,
       to,
@@ -10156,6 +10164,7 @@ app.post("/api/send-email", async (req, res) => {
     res.status(500).json({ success: false, message: "Failed to send email" });
   }
 });
+
 app.put("/api/interview_applicants/accept-top", async (req, res) => {
   const { count, dprtmnt_id } = req.body;
 
@@ -11049,7 +11058,6 @@ app.put("/api/document_status/:applicant_number", async (req, res) => {
   }
 });
 
-
 // Check if applicant's 4 required documents are verified
 app.get("/api/document_status/check/:applicant_number", async (req, res) => {
   const { applicant_number } = req.params;
@@ -11085,6 +11093,137 @@ app.get("/api/document_status/check/:applicant_number", async (req, res) => {
   } catch (err) {
     console.error("Error checking document status:", err);
     res.status(500).json({ message: "Internal Server Error" });
+  }
+});
+
+app.post("/api/pages", async (req, res) => {
+  const { page_description, page_group } = req.body;
+
+  try {
+    const [result] = await db3.query(
+      `INSERT INTO page_table (page_description, page_group) VALUES (?, ?)`,
+      [page_description, page_group]
+    );
+
+    res.json({ success: true, insertId: result.insertId });
+  } catch (err) {
+    console.error("Error inserting page data:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.get("/api/pages", async (req, res) => {
+  try {
+    const [rows] = await db3.query(`SELECT * FROM page_table ORDER BY created_at DESC`);
+    res.json(rows);
+  } catch (err) {
+    console.error("Error fetching pages:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.put("/api/pages/:id", async (req, res) => {
+  const { id } = req.params;
+  const { page_description, page_group } = req.body;
+
+  try {
+    await db3.query(
+      `UPDATE page_table SET page_description = ?, page_group = ? WHERE id = ?`,
+      [page_description, page_group, id]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Error updating page:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.delete("/api/pages/:id", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    await db3.query(`DELETE FROM page_table WHERE id = ?`, [id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Error deleting page:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+// ✅ Get all access for one user
+app.get("/api/page_access/:userId", async (req, res) => {
+  const { userId } = req.params;
+  try {
+    const [rows] = await db3.query(
+      "SELECT * FROM page_access WHERE user_id = ?",
+      [userId]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error("Error fetching access:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.put("/api/page_access/:userId/:pageId", async (req, res) => {
+  const { userId, pageId } = req.params;
+  const { page_privilege } = req.body;
+  try {
+    await db3.query(
+      `INSERT INTO page_access (user_id, page_id, page_privilege)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE page_privilege = VALUES(page_privilege)`,
+      [userId, pageId, page_privilege]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Error updating access:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.get("/api/page_access/:userId/:pageId", async (req, res) => {
+  const { userId, pageId } = req.params;
+  try {
+    const [rows] = await db3.query(
+      "SELECT page_privilege FROM page_access WHERE user_id = ? AND page_id = ?",
+      [userId, pageId]
+    );
+    if (rows.length > 0) {
+      res.json({ hasAccess: rows[0].page_privilege === 0 });
+    } else {
+      res.json({ hasAccess: false });
+    }
+  } catch (err) {
+    console.error("Error checking access:", err);
+    res.status(500).json({ error: "Database error" });
+  }
+});
+
+app.get("/api/program_evaluation/:student_number", async (req, res) => {
+  const {student_number} = req.params;
+
+  try{
+    const [rows] = await db3.query(`
+        SELECT DISTINCT pt.last_name, pt.first_name, pt.middle_name, pgt.program_code, yt.year_description, pgt.program_description, snt.student_number, dpt.dprtmnt_name FROM enrolled_subject AS es
+        LEFT JOIN student_numbering_table AS snt ON es.student_number = snt.student_number
+        LEFT JOIN person_table AS pt ON snt.person_id = pt.person_id
+        LEFT JOIN curriculum_table AS cct ON es.curriculum_id = cct.curriculum_id
+        LEFT JOIN program_table AS pgt ON cct.program_id = pgt.program_id
+        LEFT JOIN year_table AS yt ON cct.year_id = yt.year_id
+        LEFT JOIN dprtmnt_curriculum_table AS dct ON cct.curriculum_id = dct.curriculum_id
+        LEFT JOIN dprtmnt_table AS dpt ON dct.dprtmnt_id = dpt.dprtmnt_id
+        WHERE es.student_number = ?;
+      `, [student_number]);
+    
+    if(rows.length === 0) {
+      res.status(404).send({message: "Student is not found"});
+    }
+
+    res.json(rows[0]);
+  }catch(error) {
+    console.log("Database Error", error);
+    res.status(500).send({message: "Database/Server Error", error});
   }
 });
 

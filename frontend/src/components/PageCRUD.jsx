@@ -18,8 +18,8 @@ import {
 import { FaRegEdit } from "react-icons/fa";
 import { MdDelete } from "react-icons/md";
 import { IoMdAddCircle } from "react-icons/io";
+
 const PageCRUD = () => {
-    // Container styles for consistent layout
     const containerStyle = {
         width: '100%',
         position: 'fixed',
@@ -44,10 +44,9 @@ const PageCRUD = () => {
         borderRadius: '8px',
         boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
         backgroundColor: '#ffffff',
-        border: '4px solid #000000',
+        border: '4px solid #800000',
     };
 
-    // State variables
     const [pages, setPages] = useState([]);
     const [currentPageId, setCurrentPageId] = useState(null);
     const [pageDescription, setPageDescription] = useState('');
@@ -56,7 +55,30 @@ const PageCRUD = () => {
 
     const navigate = useNavigate();
 
- 
+    useEffect(() => {
+        const userId = localStorage.getItem('person_id');
+        const pageId = 0;
+
+        fetchPages();
+
+        if (!userId) {
+            setHasAccess(false);
+            return;
+        }
+
+        const checkAccess = async () => {
+            try {
+                const response = await axios.get(`http://localhost:5000/api/page_access/${userId}/${pageId}`);
+                setHasAccess(response.data?.hasAccess || false);
+            } catch (error) {
+                console.error('Error checking access:', error);
+                setHasAccess(false);
+            }
+        };
+
+        checkAccess();
+    }, []);
+
     const fetchPages = async () => {
         try {
             const response = await axios.get('http://localhost:5000/api/pages');
@@ -109,11 +131,7 @@ const PageCRUD = () => {
         }
     };
 
-    const mainColor = '#000000';
-
-  
-
-
+    const mainColor = '#7E0000';
 
     return (
         <div style={containerStyle}>
@@ -142,25 +160,25 @@ const PageCRUD = () => {
                                 required
                             />
                             <Box display="flex" justifyContent="space-between">
-                                <Button
-                                    type="submit"
-                                    variant="contained"
-                                    sx={{
-                                        bgcolor: mainColor,
-                                        color: '#fff',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        '&:hover': { bgcolor: `${mainColor}CC` }
-                                    }}
-                                    aria-label={currentPageId ? 'Update Record' : 'Create Record'}
-                                >
-                                    <IoMdAddCircle size={20} />
-                                    {currentPageId ? 'Update' : 'Create'}
-                                </Button>
-                                <Button variant="contained" color="secondary" onClick={resetForm}>
-                                    Reset
-                                </Button>
+                            <Button 
+                                type="submit" 
+                                variant="contained" 
+                                sx={{ 
+                                    bgcolor: mainColor, 
+                                    color: '#fff', 
+                                    display: 'flex', 
+                                    alignItems: 'center',
+                                    gap: '8px', 
+                                    '&:hover': { bgcolor: `${mainColor}CC` } 
+                                }}
+                                aria-label={currentPageId ? 'Update Record' : 'Create Record'}
+                            >
+                                <IoMdAddCircle size={20} />
+                                {currentPageId ? 'Update' : 'Create'}
+                            </Button>
+                            <Button variant="contained" color="secondary" onClick={resetForm}>
+                                Reset
+                            </Button>
                             </Box>
                         </form>
                     </Paper>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import {
     TextField,
@@ -20,17 +20,19 @@ import {
 import { FaRegMoon, FaMoon } from "react-icons/fa";
 
 const UserPageAccess = () => {
-    const [userId, setUserId] = useState('');
     const [userFound, setUserFound] = useState(null);
     const [pages, setPages] = useState([]);
     const [pageAccess, setPageAccess] = useState({});
     const [loading, setLoading] = useState(false);
     const [mode, setMode] = useState('light');
+    const [userID, setUserID] = useState("");
+    const [user, setUser] = useState("");
+    const [userRole, setUserRole] = useState("");
 
     const theme = createTheme({
         palette: {
             mode,
-            primary: { main: '#000000' },
+            primary: { main: '#800000' },
             secondary: { main: '#8B008B' },
         },
     });
@@ -42,12 +44,12 @@ const UserPageAccess = () => {
     // 🔎 Search user and load their access
     const handleSearchUser = async (e) => {
         e.preventDefault();
-        if (!userId) return;
+        if (!userID) return;
 
         setLoading(true);
         try {
             const { data: allPages } = await axios.get('http://localhost:5000/api/pages');
-            const { data: accessRows } = await axios.get(`http://localhost:5000/api/page_access/${userId}`);
+            const { data: accessRows } = await axios.get(`http://localhost:5000/api/page_access/${userID}`);
 
             const accessMap = accessRows.reduce((acc, curr) => {
                 acc[curr.page_id] = curr.page_privilege === 0;
@@ -61,7 +63,7 @@ const UserPageAccess = () => {
                 }
             });
 
-            setUserFound({ id: userId });
+            setUserFound({ id: userID });
             setPages(allPages);
             setPageAccess(accessMap);
 
@@ -73,11 +75,32 @@ const UserPageAccess = () => {
         setLoading(false);
     };
 
+    useEffect(() => {
+    
+        const storedUser = localStorage.getItem("email");
+        const storedRole = localStorage.getItem("role");
+        const storedID = localStorage.getItem("person_id");
+
+        if (storedUser && storedRole && storedID) {
+        setUser(storedUser);
+        setUserRole(storedRole);
+        setUserID(storedID);
+
+        if (storedRole === "registrar") {
+            
+        } else {
+            window.location.href = "/login";
+        }
+        } else {
+        window.location.href = "/login";
+        }
+    }, []);
+
     // 🔄 Refresh pages & access
     const fetchPages = async () => {
         try {
             const { data: allPages } = await axios.get('http://localhost:5000/api/pages');
-            const { data: accessRows } = await axios.get(`http://localhost:5000/api/page_access/${userId}`);
+            const { data: accessRows } = await axios.get(`http://localhost:5000/api/page_access/${userID}`);
 
             const accessMap = accessRows.reduce((acc, curr) => {
                 acc[curr.page_id] = curr.page_privilege === 0;
@@ -102,7 +125,7 @@ const UserPageAccess = () => {
     const handleToggleChange = async (pageId, hasAccess) => {
         const updatedAccess = !hasAccess; // true = allow, false = deny
         try {
-            const res = await axios.put(`http://localhost:5000/api/page_access/${userId}/${pageId}`, {
+            const res = await axios.put(`http://localhost:5000/api/page_access/${userID}/${pageId}`, {
                 page_privilege: updatedAccess ? 0 : 1, // ✅ ON = 0 (allow), OFF = 1 (deny)
             });
             console.log("Toggle response:", res.data);
@@ -111,8 +134,6 @@ const UserPageAccess = () => {
             console.error('Error updating page access:', error);
         }
     };
-
-
 
     const containerStyle = {
         width: '100%',
@@ -175,8 +196,8 @@ const UserPageAccess = () => {
                             <TextField
                                 label="Enter User ID"
                                 variant="outlined"
-                                value={userId}
-                                onChange={(e) => setUserId(e.target.value)}
+                                value={userID}
+                                onChange={(e) => setUserID(e.target.value)}
                                 required
                                 sx={{ mr: 2 }}
                             />

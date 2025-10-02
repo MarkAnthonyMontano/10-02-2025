@@ -297,10 +297,7 @@ const LoginEnrollment = ({ setIsAuthenticated }) => {
                   </button>
                 </div>
 
-                <div className="Checkbox">
-                  <Checkbox id="checkbox" sx={{ color: '#A31D1D', '&.Mui-checked': { color: '#A31D1D' } }} />
-                  <label htmlFor="checkbox">Remember Me</label>
-                </div>
+            
 
                 <div className="Button" style={{ cursor: lockout ? "not-allowed" : "pointer" }}>
                   <button

@@ -4,19 +4,23 @@ import { Box, Button, Grid, Typography, Table, TableBody, TableCell, TableHead, 
 import LinearWithValueLabel from "../components/LinearWithValueLabel";
 import { Snackbar, Alert } from "@mui/material";
 import { FaFileExcel } from "react-icons/fa";
+import Unauthorized from "../components/Unauthorized";
 
 const CourseTagging = () => {
   const [data, setdata] = useState([]);
   const [currentDate, setCurrentDate] = useState("");
   const [personID, setPersonID] = useState('');
+  const [hasAccess, setHasAccess] = useState(null);
   const [snack, setSnack] = useState({ open: false, message: "", severity: "info" });
 
   const [userID, setUserID] = useState("");
   const [user, setUser] = useState("");
   const [userRole, setUserRole] = useState("");
+  const pageId = 3;
 
   // do not alter
   useEffect(() => {
+    
     const storedUser = localStorage.getItem("email");
     const storedRole = localStorage.getItem("role");
     const storedID = localStorage.getItem("person_id");
@@ -27,7 +31,7 @@ const CourseTagging = () => {
       setUserID(storedID);
 
       if (storedRole === "registrar") {
-
+        checkAccess(storedID);
       } else {
         window.location.href = "/login";
       }
@@ -36,7 +40,15 @@ const CourseTagging = () => {
     }
   }, []);
 
-
+  const checkAccess = async (userID) => {
+    try {
+        const response = await axios.get(`http://localhost:5000/api/page_access/${userID}/${pageId}`);
+        setHasAccess(response.data?.hasAccess || false);
+    } catch (error) {
+        console.error('Error checking access:', error);
+        setHasAccess(false);
+    }
+  };
 
   useEffect(() => {
     const updateDate = () => {
@@ -402,7 +414,15 @@ const CourseTagging = () => {
     }
   });
 
+  if (hasAccess === null) {
+    return <div>Loading access information...</div>;
+  }
 
+  if (!hasAccess) {
+    return (
+      <Unauthorized />
+    );
+  }
 
   return (
     <Box sx={{ height: "calc(100vh - 150px)", overflowY: "auto", paddingRight: 1, backgroundColor: "transparent" }}>

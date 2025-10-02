@@ -27,7 +27,7 @@ import {
 } from "@mui/material";
 import { Search } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from "react-router-dom";
-
+import LoadingOverlay from "../components/LoadingOverlay";
 
 const socket = io("http://localhost:5000");
 
@@ -100,6 +100,7 @@ const AssignScheduleToApplicantsInterviewer = () => {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [persons, setPersons] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
+    const [loading, setLoading] = useState(false);
     const [person, setPerson] = useState({
         campus: "",
         last_name: "",
@@ -505,7 +506,7 @@ Please bring the following requirements:`
 
     const confirmSendEmails = () => {
         setConfirmOpen(false);
-
+        setLoading(true);
         const assignedApplicants = Array.from(selectedApplicants);
 
         socket.emit("send_interview_emails", {
@@ -527,6 +528,9 @@ Please bring the following requirements:`
             if (emailRes.success) {
                 fetchAllApplicants();
             }
+
+
+            setLoading(false);
         });
     };
 
@@ -1594,7 +1598,7 @@ Please bring the following requirements:`
 
 
 
-
+            <LoadingOverlay open={loading} message="Sending emails, please wait..." />   
         </Box>
     );
 };
